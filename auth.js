@@ -7,6 +7,7 @@ const { createEwsClient } = require("./ews-client");
 const CODE_TTL = 5 * 60;
 const ACCESS_TTL = 60 * 60;
 const REFRESH_TTL = 30 * 24 * 60 * 60;
+const REFRESH_GRACE_S = 120;
 const PENDING_TTL_MS = 10 * 60 * 1000;
 
 // Demandes d'autorisation en attente de connexion, indexées par request_id.
@@ -117,7 +118,8 @@ const provider = {
   async exchangeRefreshToken(client, refreshToken) {
     const row = store.getToken(refreshToken, "refresh");
     if (!row || row.client_id !== client.client_id) throw new InvalidGrantError("Refresh token invalide");
-    store.deleteToken(refreshToken);
+    // Délai de grâce: un renouvellement simultané (mobile + desktop) ou une réponse perdue ne déconnecte pas l'utilisateur.
+    store.expireTokenWithin(refreshToken, REFRESH_GRACE_S);
     return issueTokens(client.client_id, row.email);
   },
 

@@ -22,6 +22,8 @@ app.use(
     issuerUrl: new URL(config.publicUrl),
     resourceServerUrl: mcpUrl,
     resourceName: "Exchange OVH",
+    // Par défaut le SDK fait expirer le secret client après 30 jours, ce qui force une reconnexion.
+    clientRegistrationOptions: { clientSecretExpirySeconds: 0 },
   })
 );
 

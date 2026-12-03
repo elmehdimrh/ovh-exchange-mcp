@@ -76,7 +76,11 @@ function getUserPassword(email) {
 // --- clients OAuth (enregistrement dynamique) ---
 function getClient(clientId) {
   const row = db.prepare("SELECT json FROM clients WHERE client_id = ?").get(clientId);
-  return row ? JSON.parse(row.json) : undefined;
+  if (!row) return undefined;
+  const client = JSON.parse(row.json);
+  // Les clients enregistrés avant le correctif ont un secret qui expire à 30 jours: on ignore cette expiration.
+  if (client.client_secret_expires_at) client.client_secret_expires_at = 0;
+  return client;
 }
 
 function saveClient(client) {
@@ -114,6 +118,11 @@ function deleteToken(token) {
   db.prepare("DELETE FROM tokens WHERE token_hash = ?").run(hash(token));
 }
 
+// Raccourcit la durée de vie d'un token sans jamais la prolonger.
+function expireTokenWithin(token, seconds) {
+  db.prepare("UPDATE tokens SET expires_at = MIN(expires_at, ?) WHERE token_hash = ?").run(now() + seconds, hash(token));
+}
+
 function purgeExpired() {
   const t = now();
   db.prepare("DELETE FROM codes WHERE expires_at <= ?").run(t);
@@ -134,4 +143,5 @@ module.exports = {
   saveToken,
   getToken,
   deleteToken,
+  expireTokenWithin,
 };
