@@ -48,6 +48,7 @@ app.post(
   express.json({ limit: "25mb" }),
   async (req, res) => {
     const email = req.auth.extra.email;
+    if (req.body?.method === "tools/call") console.log(`[outil] ${email} : ${req.body.params?.name}`);
     const password = store.getUserPassword(email);
     if (!password) return res.status(401).json({ error: "invalid_token", error_description: "Utilisateur inconnu" });
 

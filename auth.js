@@ -112,12 +112,17 @@ const provider = {
     const row = store.consumeCode(authorizationCode);
     if (!row || row.client_id !== client.client_id) throw new InvalidGrantError("Code d'autorisation invalide");
     if (redirectUri && redirectUri !== row.redirect_uri) throw new InvalidGrantError("redirect_uri ne correspond pas");
+    console.log(`[connexion] ${row.email} connecté (client ${client.client_id})`);
     return issueTokens(client.client_id, row.email);
   },
 
   async exchangeRefreshToken(client, refreshToken) {
     const row = store.getToken(refreshToken, "refresh");
-    if (!row || row.client_id !== client.client_id) throw new InvalidGrantError("Refresh token invalide");
+    if (!row || row.client_id !== client.client_id) {
+      console.log(`[refresh] refusé (client ${client.client_id}) : refresh token invalide ou expiré`);
+      throw new InvalidGrantError("Refresh token invalide");
+    }
+    console.log(`[refresh] ${row.email} : token renouvelé`);
     // Délai de grâce: un renouvellement simultané (mobile + desktop) ou une réponse perdue ne déconnecte pas l'utilisateur.
     store.expireTokenWithin(refreshToken, REFRESH_GRACE_S);
     return issueTokens(client.client_id, row.email);
@@ -125,7 +130,11 @@ const provider = {
 
   async verifyAccessToken(token) {
     const row = store.getToken(token, "access");
-    if (!row) throw new InvalidTokenError("Token invalide ou expiré");
+    if (!row) {
+      console.log("[access] token invalide ou expiré");
+      throw new InvalidTokenError("Token invalide ou expiré");
+    }
+    console.log(`[access] ${row.email} : token valide`);
     return { token, clientId: row.client_id, scopes: [], expiresAt: row.expires_at, extra: { email: row.email } };
   },
 
