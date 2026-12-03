@@ -72,6 +72,26 @@ app.post(
   }
 );
 
-app.listen(config.port, () => {
-  console.error(`ovh-exchange-mcp en écoute sur le port ${config.port} (${mcpUrl.href})`);
+const httpServer = app.listen(config.port, () => {
+  console.log(`[démarrage] ovh-exchange-mcp démarré sur le port ${config.port} (${mcpUrl.href})`);
 });
+
+// Arrêt demandé : redéploiement ou redémarrage Coolify (SIGTERM), Ctrl+C en local (SIGINT).
+function shutdown(signal) {
+  console.log(`[arrêt] signal ${signal} reçu, arrêt du serveur`);
+  httpServer.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+// Plantage : erreur que personne n'a interceptée.
+process.on("uncaughtException", (err) => {
+  console.log("[crash] erreur non gérée :", err);
+  process.exit(1);
+});
+process.on("unhandledRejection", (err) => {
+  console.log("[erreur] promesse rejetée non gérée :", err);
+});
+
+process.on("exit", (code) => console.log(`[arrêt] processus terminé (code ${code})`));
